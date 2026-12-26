@@ -3,38 +3,43 @@ from threading import Thread
 from flask import Flask
 import scratchattach as sa
 
-# --- 1. Renderのスリープ防止用の簡易Webサーバー ---
+# --- 1. Renderスリープ防止用の簡易Webサーバー ---
 app = Flask('')
 
 @app.route('/')
 def home():
-    return "Scratch Server is Running!"
+    return "Server is running!"
 
 def run_web():
     port = int(os.environ.get("PORT", 8080))
     app.run(host='0.0.0.0', port=port)
 
-# --- 2. Scratchとの通信処理 ---
-# パスワード等はRenderの画面側で安全に設定します
+# --- 2. Scratchログインと接続 ---
 USERNAME = os.environ.get("SCRATCH_USER")
 PASSWORD = os.environ.get("SCRATCH_PASS")
-PROJECT_ID = "ここに作品のIDを入れる"
+PROJECT_ID = "ここに作品のIDを入れる"  # 例: "123456789"
 
 session = sa.login(USERNAME, PASSWORD)
 cloud = session.connect_cloud(PROJECT_ID)
 client = cloud.requests()
 
+# --- 3. 全作品の合計♡と☆を取得して返す処理 ---
 @client.request
-def get_follower(target_user):
-    # 例：指定されたユーザーのフォロワー数を返す処理
-    user = sa.get_user(target_user)
-    return user.follower_count()
+def get_total_stats(target_username):
+    print(f"リクエスト受信: ユーザー {target_username}")
+    
+    # ユーザー情報を取得し、全作品の統計データを読み込む
+    user = sa.get_user(target_username)
+    stats = user.stats()
+    
+    # [合計♡の数, 合計☆の数] をリストにしてScratchへ返す
+    return [stats['loves'], stats['favorites']]
 
 @client.event
 def on_ready():
-    print("Scratch接続完了！")
+    print("サーバー起動完了！リクエスト待機中...")
 
-# --- 3. 両方を同時にスタート ---
+# --- 4. 起動 ---
 if __name__ == "__main__":
     t = Thread(target=run_web)
     t.start()
